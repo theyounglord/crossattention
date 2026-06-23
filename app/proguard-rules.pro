@@ -1,0 +1,5 @@
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.**
+-keep,includedescriptorclasses class com.topicsync.**$$serializer { *; }
+-keepclassmembers class com.topicsync.** { *** Companion; }
+-keepclasseswithmembers class com.topicsync.** { kotlinx.serialization.KSerializer serializer(...); }
