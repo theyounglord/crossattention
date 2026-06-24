@@ -9,69 +9,101 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topicsync.ui.theme.*
 
-@Composable fun MonoLabel(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+@Composable
+fun Eyebrow(text: String, color: Color = Accent) =
+    Text(text.uppercase(), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, color = color)
+
+@Composable
+fun MonoLabel(text: String, color: Color = Faint) =
     Text(text, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
 
-@Composable fun Pill(text: String, fg: Color, bg: Color) {
-    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)) {
-        Text(text, color = fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+@Composable
+fun Pill(text: String, fg: Color, bg: Color) {
+    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(bg).padding(horizontal = 7.dp, vertical = 2.dp)) {
+        Text(text.uppercase(), color = fg, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace, letterSpacing = 0.4.sp)
     }
 }
 
 @Composable fun PriorityPill(p: String) = when (p) {
-    "crit" -> Pill("crit", Color(0xFFB91C1C), Color(0xFFFEE2E2))
-    "high" -> Pill("high", Color(0xFF92600A), Color(0xFFFEF3C7))
-    else -> Pill("med", Color(0xFF0F766E), Color(0xFFCCFBF1))
+    "crit" -> Pill("crit", Color.White, Crit)
+    "high" -> Pill("high", Color.White, High)
+    else -> Pill("med", Color.White, Med)
 }
 
-@Composable fun TagPill(t: String) = when (t) {
-    "asked" -> Pill("asked", Slate, Color(0xFFEEF2F7))
-    "new" -> Pill("new", Color(0xFF4338CA), Color(0xFFE0E7FF))
-    else -> Pill(t, Color(0xFF475569), Color(0xFFF1F5F9))
-}
+@Composable fun TagPill(t: String) = Pill(t, Muted, Line2)
 
-@Composable fun ProgressMeter(answered: Int, total: Int, modifier: Modifier = Modifier) {
+@Composable
+fun ProgressMeter(answered: Int, total: Int, modifier: Modifier = Modifier) {
     val frac = if (total == 0) 0f else answered.toFloat() / total
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(99.dp))
+            .background(Color(0xFFE2E8F0)).border(1.dp, Color(0xFFDBE2EA), RoundedCornerShape(99.dp))) {
+            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(99.dp))
+                .background(Brush.horizontalGradient(listOf(Accent, Teal))))
         }
         Spacer(Modifier.width(10.dp))
-        MonoLabel("$answered/$total", MaterialTheme.colorScheme.onSurface)
+        Text("$answered/$total", fontFamily = FontFamily.Monospace, fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
-@Composable fun ScreenHeader(eyebrow: String, title: String, sub: String? = null, trailing: @Composable (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(16.dp, 14.dp, 16.dp, 8.dp)) {
+@Composable
+fun ScreenHeader(eyebrow: String, title: String, sub: String? = null, trailing: @Composable (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                MonoLabel(eyebrow.uppercase(), MaterialTheme.colorScheme.primary)
+                Eyebrow(eyebrow)
+                Spacer(Modifier.height(2.dp))
                 Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
-                if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
             trailing?.invoke()
         }
     }
 }
 
-@Composable fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        content = content
-    )
+/** White card, 13dp radius, hairline border, soft shadow — the HTML .sec look. */
+@Composable
+fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 1.dp) {
+        Column(Modifier.padding(15.dp), content = content)
+    }
+}
+
+/** Same card but with a 5px colored left rail (the HTML category accent). */
+@Composable
+fun SectionCard(accent: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 1.dp) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(5.dp).fillMaxHeight().background(accent))
+            Column(Modifier.padding(15.dp), content = content)
+        }
+    }
 }
 
 @Composable fun CenterMessage(text: String) =
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
+
+/** Deterministic accent color per entity id, matching the HTML's per-category rails. */
+fun accentFor(id: String): Color {
+    val palette = listOf(Accent, Teal, Color(0xFFB45309), Color(0xFFBE123C), Color(0xFF7C3AED), Color(0xFF0891B2))
+    val h = (id.hashCode() and 0x7FFFFFFF) % palette.size
+    return palette[h]
+}

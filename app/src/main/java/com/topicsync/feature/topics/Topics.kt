@@ -26,7 +26,7 @@ import com.topicsync.core.model.TopicMeta
 import com.topicsync.di.ServiceLocator
 import com.topicsync.ui.components.*
 import com.topicsync.ui.theme.Decided
-import com.topicsync.ui.theme.Indigo
+import com.topicsync.ui.theme.Accent
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -52,9 +52,10 @@ class TopicsViewModel : ViewModel() {
         onOpen(id)
     }
 
-    fun joinTopic(code: String) = viewModelScope.launch {
-        val id = repo.joinTopic(code.trim().uppercase())
-        sync.startTopic(id, code.trim().uppercase())
+    fun joinTopic(code: String, host: String?) = viewModelScope.launch {
+        val c = code.trim().uppercase()
+        val id = repo.joinTopic(c)
+        if (!host.isNullOrBlank()) sync.connectTo(host.trim(), id, c) else sync.startTopic(id, c)
     }
 }
 
@@ -84,7 +85,7 @@ fun TopicsScreen(onOpen: (String) -> Unit, onProfile: () -> Unit, vm: TopicsView
     if (showNew) NewTopicDialog(onDismiss = { showNew = false }, onCreate = { h, s ->
         showNew = false; vm.createTopic(h, s, onOpen)
     })
-    if (showJoin) JoinDialog(onDismiss = { showJoin = false }, onJoin = { c -> showJoin = false; vm.joinTopic(c) })
+    if (showJoin) JoinDialog(onDismiss = { showJoin = false }, onJoin = { c, h -> showJoin = false; vm.joinTopic(c, h) })
 }
 
 @Composable
@@ -102,8 +103,8 @@ private fun TopicCard(m: TopicMeta, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (m.role == Role.CREATOR) Pill("creator", Decided, Color(0xFFEAFAF1))
-                else Pill("enrolled", Indigo, Color(0xFFE0E7FF))
+                if (m.role == Role.CREATOR) Pill("creator", Color.White, Decided)
+                else Pill("enrolled", Color.White, Accent)
                 MonoLabel("code ${m.code}")
             }
         }
@@ -130,19 +131,26 @@ private fun NewTopicDialog(onDismiss: () -> Unit, onCreate: (String, String) -> 
 }
 
 @Composable
-private fun JoinDialog(onDismiss: () -> Unit, onJoin: (String) -> Unit) {
+private fun JoinDialog(onDismiss: () -> Unit, onJoin: (String, String?) -> Unit) {
     var code by remember { mutableStateOf("") }
+    var host by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onJoin(code) }, enabled = code.isNotBlank()) { Text("Join") } },
+        confirmButton = { TextButton(onClick = { onJoin(code, host) }, enabled = code.isNotBlank()) { Text("Join") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         title = { Text("Join a topic") },
         text = {
             Column {
-                Text("Enter the topic code. A device that has this topic must be on the same Wi‑Fi.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Enter the topic code from a device that has this topic, on the same Wi‑Fi.",
+                    style = MaterialTheme.typography.bodyMedium, color = com.topicsync.ui.theme.Muted)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Text("If auto‑discovery doesn't find it (some Wi‑Fi blocks it), open the topic on the host device, read its address, and type it here.",
+                    style = MaterialTheme.typography.bodyMedium, color = com.topicsync.ui.theme.Muted)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(host, { host = it }, label = { Text("Host address (optional, e.g. 192.168.1.5)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         }
     )

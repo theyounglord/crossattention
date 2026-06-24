@@ -71,3 +71,17 @@ This repo ships a GitHub Actions workflow (`.github/workflows/build.yml`) that c
 If the first run fails, open the failed job's log (or the **build-reports** artifact). The error names
 the exact file and line — paste that back and it's usually a one-line fix. A real Gradle wrapper
 (8.10.2) is bundled, so `./gradlew assembleDebug` also works on any computer with the Android SDK.
+
+## If two phones won't connect / enroll
+Peer auto-discovery uses mDNS multicast, which **many home routers block between Wi‑Fi clients**
+(client isolation). The app has a reliable fallback:
+
+1. On the **host** phone, open the topic → the **Live sync** panel shows **THIS DEVICE  192.168.x.x:47820**.
+2. On the **joining** phone, tap **Join by code**, enter the code, and in **Host address** type the
+   host's IP (e.g. `192.168.1.5`). Tap Join.
+3. They connect directly over TCP (no multicast needed) and sync. The Live sync panel shows
+   "connected 1" and the status line goes "● live".
+
+Both phones must be on the **same Wi‑Fi**, and the network must allow client‑to‑client TCP (most home
+Wi‑Fi does; many guest/public networks don't). The on‑screen status line and "connected/seen" counters
+tell you what's happening.

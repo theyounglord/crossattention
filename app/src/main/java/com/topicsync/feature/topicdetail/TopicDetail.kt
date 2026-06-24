@@ -35,6 +35,7 @@ import com.topicsync.di.ServiceLocator
 import com.topicsync.sync.SyncStatus
 import com.topicsync.ui.components.*
 import com.topicsync.ui.theme.Decided
+import com.topicsync.ui.theme.Muted
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -52,8 +53,13 @@ class TopicDetailViewModel(val topicId: String) : ViewModel() {
     val status = sync.status
 
     var activity by mutableStateOf<List<ActivityEvent>>(emptyList()); private set
+    var code by mutableStateOf(""); private set
 
-    init { viewModelScope.launch { repo.touchOpened(topicId) } }
+    init { viewModelScope.launch { repo.touchOpened(topicId); code = repo.codeFor(topicId) ?: "" } }
+
+    fun connectTo(address: String) = viewModelScope.launch {
+        repo.codeFor(topicId)?.let { sync.connectTo(address, topicId, it) }
+    }
 
     fun fileFor(hash: String): File = ServiceLocator.blobs.fileFor(hash)
     fun setHeading(h: String, s: String) = viewModelScope.launch { repo.setHeading(topicId, h, s) }
@@ -107,6 +113,7 @@ fun TopicDetailScreen(topicId: String, onBack: () -> Unit, onOpenQuestion: (Stri
     var addCat by remember { mutableStateOf(false) }
     var addQForCat by remember { mutableStateOf<Category?>(null) }
     var showActivity by remember { mutableStateOf(false) }
+    var showConnect by remember { mutableStateOf(false) }
 
     val topicAttachPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { vm.attach(topicId, it) }
@@ -139,13 +146,15 @@ fun TopicDetailScreen(topicId: String, onBack: () -> Unit, onOpenQuestion: (Stri
                     if (state.sub.isNotBlank()) Text(state.sub, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
-                    SyncChip(status)
+                    StatusLine(status)
                     Spacer(Modifier.height(10.dp))
                     ProgressMeter(state.answered, state.total)
                     Spacer(Modifier.height(10.dp))
                     FlowTags(state.tags, onAdd = { addTag = true }, onRemove = { vm.removeTag(it) })
                 }
             }
+
+            item { SyncPanel(status = status, code = vm.code, onConnect = { showConnect = true }) }
 
             item {
                 OutlinedTextField(query, { query = it }, label = { Text("Search questions") },
@@ -199,17 +208,48 @@ fun TopicDetailScreen(topicId: String, onBack: () -> Unit, onOpenQuestion: (Stri
         }
     }
     if (showActivity) ActivityDialog(vm.activity) { showActivity = false }
+    if (showConnect) TextEntryDialog("Connect to a device", "Host address e.g. 192.168.1.5", { showConnect = false }) { showConnect = false; vm.connectTo(it) }
 }
 
 @Composable
-private fun SyncChip(status: SyncStatus) {
+private fun StatusLine(status: SyncStatus) {
     val txt = when {
-        status.peers > 0 -> "● live · ${status.peers} peer${if (status.peers == 1) "" else "s"}"
-        status.advertising -> "● sharing · waiting for peers"
+        status.peers > 0 -> "● live · ${status.peers} connected"
+        status.advertising -> "● sharing · waiting for a peer"
         else -> "○ local only"
     }
-    val color = if (status.peers > 0) Decided else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (status.peers > 0) Decided else Muted
     Text(txt, style = MaterialTheme.typography.labelSmall, color = color)
+}
+
+@Composable
+private fun SyncPanel(status: SyncStatus, code: String, onConnect: () -> Unit) {
+    AppCard {
+        Eyebrow("Live sync")
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                MonoLabel("CODE  $code", MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(4.dp))
+                MonoLabel("THIS DEVICE  ${status.address ?: "starting…"}")
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                MonoLabel("connected ${status.peers}", if (status.peers > 0) Decided else Muted)
+                MonoLabel("seen ${status.discovered}")
+            }
+        }
+        status.note?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Others join with the code above. If it doesn't connect on its own, share THIS DEVICE address and have them enter it, or tap Connect to reach a host directly.",
+            style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onConnect) {
+            Icon(Icons.Default.Wifi, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Connect to a device")
+        }
+    }
 }
 
 @Composable
@@ -232,10 +272,10 @@ private fun CategorySection(
     onMoveUp: () -> Unit, onMoveDown: () -> Unit, onDelete: () -> Unit,
     onAddQuestion: () -> Unit, onCheer: (Question) -> Unit, onOpenQuestion: (String) -> Unit
 ) {
-    AppCard {
+    SectionCard(accent = accentFor(category.id)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(category.title, style = MaterialTheme.typography.titleMedium)
+                Text(category.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 MonoLabel("${category.questions.count { it.answered }}/${category.questions.size} decided")
             }
             IconButton(onClick = onMoveUp, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Up") }
